@@ -1,0 +1,202 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deal Shelf Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10131c;color:white;font-family:Arial,sans-serif;padding:20px}
+.container{max-width:650px;margin:auto}
+h1{color:#8b9cff}
+.card{background:#1c2231;padding:20px;border-radius:16px;margin:18px 0}
+input,button{width:100%;padding:13px;margin:7px 0;border-radius:9px;border:0;font-size:15px}
+input{background:#30394b;color:white}
+button{background:#7588ff;color:white;font-weight:bold}
+.secondary{background:#414b60}
+.product{padding:13px;background:#30394b;border-radius:12px;margin:12px 0;overflow-wrap:anywhere}
+.product img{width:90px;height:90px;object-fit:contain;background:white;border-radius:8px}
+.hidden{display:none}
+small{color:#bdc5d8}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>Deal Shelf Admin 🛍️</h1>
+<p>Manage your affiliate shopping store.</p>
+
+<div class="card" id="loginBox">
+<h2>Admin Login 🔐</h2>
+<input id="email" type="email" placeholder="Admin email">
+<input id="password" type="password" placeholder="Password">
+<button id="loginBtn">Login</button>
+<p id="loginMessage"></p>
+</div>
+
+<div id="dashboard" class="hidden">
+<div class="card">
+<h2>Add Product</h2>
+<input id="name" placeholder="Product name">
+<input id="price" type="number" placeholder="Offer price">
+<input id="oldPrice" type="number" placeholder="Original price">
+<input id="category" placeholder="Category">
+<input id="image" type="url" placeholder="Product image URL">
+<input id="affiliate" type="url" placeholder="Affiliate link">
+<button id="saveBtn">Add Product</button>
+<button id="logoutBtn" class="secondary">Logout</button>
+<p id="message"></p>
+</div>
+
+<div class="card">
+<h2>Your Products</h2>
+<div id="products">Loading...</div>
+</div>
+</div>
+</div>
+
+<script type="module">
+import { initializeApp } from
+"https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import {
+getAuth, signInWithEmailAndPassword, signOut,
+onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {
+getFirestore, collection, addDoc, getDocs,
+deleteDoc, doc, updateDoc, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+import { firebaseConfig } from "./firebase-config.js";
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const $ = id => document.getElementById(id);
+let editingId = null;
+
+$("loginBtn").onclick = async () => {
+try {
+await signInWithEmailAndPassword(
+auth, $("email").value, $("password").value
+);
+$("loginMessage").textContent = "";
+} catch(error) {
+$("loginMessage").textContent = error.message;
+}
+};
+
+onAuthStateChanged(auth, user => {
+$("loginBox").classList.toggle("hidden", !!user);
+$("dashboard").classList.toggle("hidden", !user);
+if(user) loadProducts();
+});
+
+$("logoutBtn").onclick = () => signOut(auth);
+
+$("saveBtn").onclick = async () => {
+const user = auth.currentUser;
+if(!user) return;
+
+const product = {
+name: $("name").value.trim(),
+price: Number($("price").value),
+oldPrice: Number($("oldPrice").value || 0),
+category: $("category").value.trim(),
+image: $("image").value.trim(),
+affiliate: $("affiliate").value.trim()
+};
+
+if(!product.name || !product.price || !product.affiliate) {
+$("message").textContent = "Enter name, price and affiliate link.";
+return;
+}
+
+try {
+if(editingId) {
+await updateDoc(doc(db,"products",editingId),product);
+editingId = null;
+} else {
+await addDoc(collection(db,"products"), {
+...product, createdAt: serverTimestamp()
+});
+}
+$("message").textContent = "Product saved successfully!";
+["name","price","oldPrice","category","image","affiliate"]
+.forEach(id => $(id).value = "");
+$("saveBtn").textContent = "Add Product";
+await loadProducts();
+} catch(error) {
+$("message").textContent = error.message;
+}
+};
+
+async function loadProducts() {
+const area = $("products");
+area.replaceChildren();
+
+try {
+const snapshot = await getDocs(collection(db,"products"));
+
+if(snapshot.empty) {
+area.textContent = "No products added yet.";
+return;
+}
+
+snapshot.forEach(item => {
+const p = item.data();
+const card = document.createElement("div");
+card.className = "product";
+
+const heading = document.createElement("h3");
+heading.textContent = p.name || "Unnamed product";
+card.append(heading);
+
+if(p.image) {
+const img = document.createElement("img");
+img.src = p.image;
+img.alt = p.name || "Product";
+img.loading = "lazy";
+card.append(img);
+}
+
+const details = document.createElement("p");
+details.textContent = `₹${p.price} | Original: ₹${p.oldPrice || 0} | ${p.category || ""}`;
+card.append(details);
+
+const edit = document.createElement("button");
+edit.textContent = "Edit";
+edit.onclick = () => {
+$("name").value = p.name || "";
+$("price").value = p.price || "";
+$("oldPrice").value = p.oldPrice || "";
+$("category").value = p.category || "";
+$("image").value = p.image || "";
+$("affiliate").value = p.affiliate || "";
+editingId = item.id;
+$("saveBtn").textContent = "Update Product";
+window.scrollTo(0,0);
+};
+card.append(edit);
+
+const remove = document.createElement("button");
+remove.textContent = "Delete";
+remove.className = "secondary";
+remove.onclick = async () => {
+if(confirm("Delete this product?")) {
+await deleteDoc(doc(db,"products",item.id));
+loadProducts();
+}
+};
+card.append(remove);
+
+area.append(card);
+});
+} catch(error) {
+area.textContent = error.message;
+}
+}
+</script>
+</body>
+  </html>
+  
