@@ -1,8 +1,9 @@
 export const firebaseConfig = {
-  apiKey: "PASTE_YOUR_API_KEY",
+  apiKey: "AIzaSyAYkbsd988qSwyPJJYSqext0xRXH6aXZic",
   authDomain: "deal-shelf.firebaseapp.com",
   projectId: "deal-shelf",
   storageBucket: "deal-shelf.firebasestorage.app",
-  messagingSenderId: "PASTE_YOUR_SENDER_ID",
-  appId: "PASTE_YOUR_APP_ID"
+  messagingSenderId: "376607878251",
+  appId: "1:376607878251:web:60ee6a540fc8965731d52e",
+  measurementId: "G-X9L5J311SB"
 };
